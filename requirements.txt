@@ -1,0 +1,9 @@
+# Night Driver Monitoring System - Compatible Dependencies (Python 3.10 - 3.12, macOS & Linux)
+flask>=3.0.0,<4.0.0
+numpy>=1.26.0
+opencv-python>=4.9.0
+mediapipe>=0.10.14
+pytest>=8.0.0
+
+# Optional: Uncomment for external Arduino red LED & buzzer integration
+# pyserial>=3.5

@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Dashboard — Night Driver Monitoring System</title>
+  <meta name="description" content="Real-time AI-based driver drowsiness detection, eye closure cycle counting, yawn detection, night mode enhancement, and live telemetry graphs." />
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  <script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}" defer></script>
+</head>
+<body>
+  <!-- TOP NAVIGATION -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"></path>
+          <circle cx="12" cy="12" r="3" stroke="#b91c1c" fill="#fee2e2"></circle>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <span class="brand-title">Night Driver Monitoring System</span>
+        <span class="brand-sub">AI Drowsiness &amp; Alert Cockpit &bull; Local Processing</span>
+      </div>
+    </div>
+
+    <div class="topbar-center">
+      <div id="systemStatusChip" class="status-chip">
+        <span class="dot"></span>
+        <span id="systemStatusText">STANDBY</span>
+      </div>
+      <div id="nightChip" class="status-chip" style="display:none;">
+        <span class="dot" style="background: var(--accent-cyan);"></span>
+        <span id="nightChipText">NIGHT MODE ON</span>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <span id="liveClock" class="clock-display">--:--:--</span>
+      <a href="{{ url_for('index') }}" class="btn btn-sm">Project Overview</a>
+      <button id="btnSettings" class="btn btn-sm" type="button" aria-label="Open Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        Settings
+      </button>
+    </div>
+  </header>
+
+  <main class="dashboard-shell">
+    <!-- CONTROL BUTTONS BAR -->
+    <section class="control-bar" aria-label="Monitoring Controls">
+      <div class="control-group">
+        <button id="btnStart" class="btn btn-primary" type="button">
+          <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+          Start Monitoring
+        </button>
+        <button id="btnStop" class="btn btn-danger" type="button" disabled>
+          <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>
+          Stop Monitoring
+        </button>
+        <button id="btnReset" class="btn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+          Reset Counters
+        </button>
+        <button id="btnCalibrate" class="btn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><line x1="12" y1="3" x2="12" y2="7"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="3" y1="12" x2="7" y2="12"/><line x1="17" y1="12" x2="21" y2="12"/></svg>
+          Calibrate Driver
+        </button>
+        <button id="btnTestAlarm" class="btn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          Test Alarm
+        </button>
+      </div>
+
+      <div class="control-group">
+        <button id="btnToggleMesh" class="btn btn-active" type="button">Face Mesh: ON</button>
+
+        <div class="control-label">Night Mode</div>
+        <div class="segmented" role="group" aria-label="Night Mode Control">
+          <button type="button" data-night-mode="auto" class="active">Auto</button>
+          <button type="button" data-night-mode="on">On</button>
+          <button type="button" data-night-mode="off">Off</button>
+        </div>
+
+        <button id="btnExportCsv" class="btn" type="button">Export CSV</button>
+        <button id="btnExportReport" class="btn" type="button">Export Report</button>
+        <button id="btnFullscreen" class="btn btn-icon" type="button" title="Toggle Full Screen" aria-label="Toggle Full Screen">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- DYNAMIC ALERT BANNER -->
+    <section id="alertBanner" class="alert-banner" role="alert" aria-live="assertive">
+      <div>
+        <div id="alertBannerTitle" class="alert-banner-title">WAKE UP! DROWSINESS DETECTED</div>
+        <div id="alertBannerSub" class="alert-banner-sub">Prolonged eye closure detected.</div>
+      </div>
+      <div id="alertBannerDuration" class="mono" style="font-size: 22px; font-weight: 700;">0.0s</div>
+    </section>
+
+    <!-- MAIN COCKPIT GRID -->
+    <section class="cockpit-grid">
+      <!-- LEFT PANEL: LIVE WEBCAM FEED -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Live Webcam Feed &amp; Facial Landmark Mesh</h2>
+          <div class="mono" style="font-size: 11.5px; color: var(--text-secondary);">
+            <span id="meshStatusLabel">Mesh: Enabled</span> &bull; <span id="calBadge">Uncalibrated</span>
+          </div>
+        </div>
+        <div class="video-stage">
+          <img id="videoFeed" src="{{ url_for('video_feed') }}" alt="Live webcam driver monitoring stream" />
+        </div>
+        <div class="video-meta-strip">
+          <div class="video-meta-cell">
+            <span class="meta-label">Camera FPS</span>
+            <span id="valFps" class="meta-value cyan">0.0</span>
+          </div>
+          <div class="video-meta-cell">
+            <span class="meta-label">Face Status</span>
+            <span id="valFace" class="meta-value">Standby</span>
+          </div>
+          <div class="video-meta-cell">
+            <span class="meta-label">Head Pose (Y/P)</span>
+            <span id="valPose" class="meta-value">0&deg; / 0&deg;</span>
+          </div>
+          <div class="video-meta-cell">
+            <span class="meta-label">Live EAR / MAR</span>
+            <span id="valEarMar" class="meta-value">-- / --</span>
+          </div>
+          <div class="video-meta-cell">
+            <span class="meta-label">Light Level</span>
+            <span id="valBrightness" class="meta-value">-- / 255</span>
+            <div class="brightness-track"><div id="brightnessFill" class="brightness-fill"></div></div>
+          </div>
+        </div>
+        <div id="lowLightNotice" class="light-notice">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <span><strong>Insufficient light detected:</strong> CLAHE &amp; gamma correction are active, but standard laptop RGB webcams cannot track reliably in complete darkness. True night operation requires an infrared (IR) camera and IR illuminator.</span>
+        </div>
+      </div>
+
+      <!-- RIGHT PANEL: FATIGUE METER + LED/AUDIO + COUNTERS -->
+      <div class="right-stack">
+        <!-- Circular Fatigue Meter -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Estimated Fatigue Score</h2>
+            <span class="mono" style="font-size: 11px; color: var(--text-muted);">Heuristic 0–100</span>
+          </div>
+          <div class="card-body">
+            <div class="fatigue-layout">
+              <div class="gauge-wrap">
+                <svg class="gauge-svg" viewBox="0 0 160 160">
+                  <circle class="gauge-bg" cx="80" cy="80" r="68"></circle>
+                  <circle id="fatigueArc" class="gauge-arc" cx="80" cy="80" r="68"></circle>
+                </svg>
+                <div class="gauge-center">
+                  <span id="fatigueValue" class="gauge-value">0</span>
+                  <span id="fatigueZone" class="gauge-zone">Alert</span>
+                </div>
+              </div>
+
+              <div class="breakdown-list">
+                <div class="breakdown-row">
+                  <div class="breakdown-row-head"><span>PERCLOS (30 max)</span><span id="bdPerclos" class="mono">0.0</span></div>
+                  <div class="breakdown-bar"><div id="barPerclos" class="breakdown-fill" style="width:0%"></div></div>
+                </div>
+                <div class="breakdown-row">
+                  <div class="breakdown-row-head"><span>Eye Closure (30 max)</span><span id="bdClosure" class="mono">0.0</span></div>
+                  <div class="breakdown-bar"><div id="barClosure" class="breakdown-fill" style="width:0%"></div></div>
+                </div>
+                <div class="breakdown-row">
+                  <div class="breakdown-row-head"><span>Yawn Freq. (15 max)</span><span id="bdYawns" class="mono">0.0</span></div>
+                  <div class="breakdown-bar"><div id="barYawns" class="breakdown-fill" style="width:0%"></div></div>
+                </div>
+                <div class="breakdown-row">
+                  <div class="breakdown-row-head"><span>Long Closures (15 max)</span><span id="bdLong" class="mono">0.0</span></div>
+                  <div class="breakdown-bar"><div id="barLong" class="breakdown-fill" style="width:0%"></div></div>
+                </div>
+                <div class="breakdown-row">
+                  <div class="breakdown-row-head"><span>Blink Anomaly (10 max)</span><span id="bdBlink" class="mono">0.0</span></div>
+                  <div class="breakdown-bar"><div id="barBlink" class="breakdown-fill" style="width:0%"></div></div>
+                </div>
+              </div>
+            </div>
+            <div class="disclaimer-note">
+              Experimental heuristic score (0–30 Alert, 31–60 Mild Fatigue, 61–80 Drowsy, 81–100 Critical). Not a medically validated measurement or certified safety device.
+            </div>
+          </div>
+        </div>
+
+        <!-- Virtual Red LED & Audio Alert System -->
+        <div class="card">
+          <div class="card-body">
+            <div class="led-audio-row">
+              <div class="led-cluster">
+                <div id="virtualLed" class="led-dome" aria-label="Virtual red warning LED"></div>
+                <div>
+                  <div style="font-weight: 600; font-size: 13px;" id="ledLabel">Warning LED: OFF</div>
+                  <div style="font-size: 11px; color: var(--text-muted);" id="arduinoLabel">Arduino: Optional (not connected)</div>
+                </div>
+              </div>
+              <div class="audio-controls">
+                <div class="volume-wrap">
+                  <span>Vol</span>
+                  <input id="volumeSlider" type="range" min="0" max="100" value="75" aria-label="Alarm volume" />
+                  <span id="volumeText" class="mono">75%</span>
+                </div>
+                <label class="toggle-inline">
+                  <input id="voiceToggle" type="checkbox" checked />
+                  <span>Voice Alert</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Key Driver Counters -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Eye Closure &amp; Yawn Telemetry</h2>
+            <span id="nightStatusText" class="mono" style="font-size: 11px; color: var(--text-secondary);">Night: AUTO (OFF)</span>
+          </div>
+          <div class="card-body">
+            <div class="stats-grid">
+              <div id="tileEyeState" class="stat-tile tone-safe">
+                <span class="stat-label">Eye Status</span>
+                <span id="valEyeState" class="stat-value">NO FACE</span>
+                <span id="valClosureMs" class="stat-sub mono">Closure: 0 ms</span>
+              </div>
+              <div class="stat-tile tone-cyan">
+                <span class="stat-label">Total Blinks</span>
+                <span id="valBlinks" class="stat-value">0</span>
+                <span id="valBpm" class="stat-sub mono">0.0 / min</span>
+              </div>
+              <div class="stat-tile">
+                <span class="stat-label">Closure Cycles</span>
+                <span id="valCycles" class="stat-value">0</span>
+                <span class="stat-sub">O &rarr; C &rarr; O</span>
+              </div>
+              <div id="tileYawns" class="stat-tile">
+                <span class="stat-label">Total Yawns</span>
+                <span id="valYawns" class="stat-value">0</span>
+                <span id="valYpm" class="stat-sub mono">0.0 / min</span>
+              </div>
+              <div id="tileLongClosures" class="stat-tile">
+                <span class="stat-label">Long Closures</span>
+                <span id="valLongClosures" class="stat-value">0</span>
+                <span class="stat-sub">&ge; 1.0 s events</span>
+              </div>
+              <div id="tilePerclos" class="stat-tile">
+                <span class="stat-label">PERCLOS (60s)</span>
+                <span id="valPerclos" class="stat-value">0.0%</span>
+                <span class="stat-sub">Valid face only</span>
+              </div>
+              <div class="stat-tile">
+                <span class="stat-label">Avg Blink Dur.</span>
+                <span id="valAvgBlink" class="stat-value">0 ms</span>
+                <span class="stat-sub">Completed blinks</span>
+              </div>
+              <div class="stat-tile">
+                <span class="stat-label">Longest Closure</span>
+                <span id="valLongest" class="stat-value">0 ms</span>
+                <span class="stat-sub">Session peak</span>
+              </div>
+              <div class="stat-tile">
+                <span class="stat-label">Duration</span>
+                <span id="valDuration" class="stat-value">00:00</span>
+                <span id="valSampleCount" class="stat-sub mono">0 samples</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BOTTOM PANEL: 6 REAL-TIME GRAPHS -->
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">Real-Time Telemetry Graphs (Rolling 60-Second Window)</h2>
+        <span class="mono" style="font-size: 11px; color: var(--text-muted);">Live webcam measurements only &bull; Click expand icon for full view</span>
+      </div>
+      <div class="card-body">
+        <div class="charts-grid">
+          <div class="chart-card">
+            <div class="chart-header">
+              <span class="chart-title">1. Eye Aspect Ratio (EAR)</span>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span id="readoutEar" class="chart-readout">--</span>
+                <button class="btn btn-sm btn-icon" data-expand-chart="ear" title="Full Screen Graph" aria-label="Expand EAR graph">&#x26F6;</button>
+              </div>
+            </div>
+            <div class="chart-canvas-wrap"><canvas id="chartEar"></canvas></div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-header">
+              <span class="chart-title">2. Mouth Aspect Ratio (MAR)</span>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span id="readoutMar" class="chart-readout">--</span>
+                <button class="btn btn-sm btn-icon" data-expand-chart="mar" title="Full Screen Graph" aria-label="Expand MAR graph">&#x26F6;</button>
+              </div>
+            </div>
+            <div class="chart-canvas-wrap"><canvas id="chartMar"></canvas></div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-header">
+              <span class="chart-title">3. Blink Frequency (BPM)</span>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span id="readoutBpm" class="chart-readout">0.0/m</span>
+                <button class="btn btn-sm btn-icon" data-expand-chart="bpm" title="Full Screen Graph" aria-label="Expand blink frequency graph">&#x26F6;</button>
+              </div>
+            </div>
+            <div class="chart-canvas-wrap"><canvas id="chartBpm"></canvas></div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-header">
+              <span class="chart-title">4. Yawn Count (Cumulative)</span>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span id="readoutYawns" class="chart-readout">0</span>
+                <button class="btn btn-sm btn-icon" data-expand-chart="yawns" title="Full Screen Graph" aria-label="Expand yawn count graph">&#x26F6;</button>
+              </div>
+            </div>
+            <div class="chart-canvas-wrap"><canvas id="chartYawns"></canvas></div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-header">
+              <span class="chart-title">5. Eye Closure Duration (ms)</span>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span id="readoutClosure" class="chart-readout">0 ms</span>
+                <button class="btn btn-sm btn-icon" data-expand-chart="closure" title="Full Screen Graph" aria-label="Expand closure duration graph">&#x26F6;</button>
+              </div>
+            </div>
+            <div class="chart-canvas-wrap"><canvas id="chartClosure"></canvas></div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-header">
+              <span class="chart-title">6. Estimated Fatigue Score</span>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span id="readoutFatigue" class="chart-readout">0</span>
+                <button class="btn btn-sm btn-icon" data-expand-chart="fatigue" title="Full Screen Graph" aria-label="Expand fatigue score graph">&#x26F6;</button>
+              </div>
+            </div>
+            <div class="chart-canvas-wrap"><canvas id="chartFatigue"></canvas></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ALERT HISTORY & SESSION SUMMARY -->
+    <section class="bottom-split">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Timestamped Alert History</h2>
+          <span id="alertCountBadge" class="mono" style="font-size: 11px; color: var(--text-muted);">0 events</span>
+        </div>
+        <div class="card-body">
+          <div id="alertList" class="alert-list">
+            <div style="color: var(--text-muted); font-size: 12.5px; padding: 12px 4px;">
+              No events logged yet. Start webcam monitoring to begin recording real-time alerts.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Session Diagnostics</h2>
+          <span class="mono" style="font-size: 11px; color: var(--text-muted);">Local Only</span>
+        </div>
+        <div class="card-body">
+          <table class="session-table">
+            <tbody>
+              <tr><td>Active EAR Threshold</td><td id="diagEarThresh">0.210</td></tr>
+              <tr><td>Active MAR Threshold</td><td id="diagMarThresh">0.55</td></tr>
+              <tr><td>Warning / Alarm / Emergency</td><td id="diagTimings">1.0s / 2.0s / 3.0s</td></tr>
+              <tr><td>Valid Face Tracked Time</td><td id="diagValidTime">0.0 s</td></tr>
+              <tr><td>Calibration Status</td><td id="diagCalStatus">Default</td></tr>
+              <tr><td>Detector Backend</td><td id="diagBackend">uninitialized</td></tr>
+              <tr><td>Webcam Privacy</td><td style="color: var(--safe);">No images stored</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- SETTINGS MODAL -->
+  <div id="settingsModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3 id="settingsTitle">Detection Thresholds &amp; Hardware Settings</h3>
+        <button id="btnCloseSettings" class="btn btn-sm" type="button">Close</button>
+      </div>
+      <div class="modal-body">
+        <div class="settings-grid">
+          <div class="field">
+            <label for="setEar">EAR Threshold (closed eye)</label>
+            <input id="setEar" type="number" step="0.01" min="0.10" max="0.35" value="0.21" />
+            <span class="field-hint">Lower = stricter (default 0.21, or click Calibrate Driver)</span>
+          </div>
+          <div class="field">
+            <label for="setMar">MAR Threshold (yawn)</label>
+            <input id="setMar" type="number" step="0.01" min="0.35" max="0.90" value="0.55" />
+            <span class="field-hint">Higher ignores talking better (default 0.55)</span>
+          </div>
+          <div class="field">
+            <label for="setYellow">Yellow Warning Delay (ms)</label>
+            <input id="setYellow" type="number" step="100" min="500" max="3000" value="1000" />
+          </div>
+          <div class="field">
+            <label for="setRed">Red Alarm Delay (ms)</label>
+            <input id="setRed" type="number" step="100" min="1000" max="5000" value="2000" />
+          </div>
+          <div class="field">
+            <label for="setEmergency">Emergency Delay (ms)</label>
+            <input id="setEmergency" type="number" step="100" min="2000" max="8000" value="3000" />
+          </div>
+          <div class="field">
+            <label for="setYawnMin">Yawn Minimum Duration (ms)</label>
+            <input id="setYawnMin" type="number" step="100" min="600" max="3000" value="1200" />
+          </div>
+          <div class="field">
+            <label for="setYawnCount">Yawns in 60s Alert Count</label>
+            <input id="setYawnCount" type="number" step="1" min="1" max="10" value="3" />
+          </div>
+          <div class="field">
+            <label for="setNightBright">Auto Night Mode Brightness</label>
+            <input id="setNightBright" type="number" step="5" min="30" max="140" value="70" />
+            <span class="field-hint">0–255 mean Y-channel luminance</span>
+          </div>
+          <div class="field">
+            <label for="setYaw">Head Yaw Limit (&deg;)</label>
+            <input id="setYaw" type="number" step="1" min="15" max="60" value="32" />
+          </div>
+          <div class="field">
+            <label for="setPitch">Head Pitch Limit (&deg;)</label>
+            <input id="setPitch" type="number" step="1" min="12" max="50" value="25" />
+          </div>
+        </div>
+
+        <hr style="border:none; border-top:1px solid var(--border-subtle); margin:18px 0;" />
+
+        <div class="field">
+          <label for="arduinoPortInput">Optional Arduino Serial Port (Red LED &amp; Buzzer)</label>
+          <div style="display:flex; gap:8px;">
+            <input id="arduinoPortInput" type="text" placeholder="e.g. /dev/cu.usbmodem14101" style="flex:1;" />
+            <button id="btnArduinoConnect" class="btn btn-sm" type="button">Connect</button>
+            <button id="btnArduinoDisconnect" class="btn btn-sm" type="button">Disconnect</button>
+          </div>
+          <span class="field-hint">Optional only. Flash <code>arduino/driver_alert.ino</code> and install <code>pyserial</code> to drive external hardware.</span>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button id="btnSaveSettings" class="btn btn-primary" type="button">Save Thresholds</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FULL-SCREEN GRAPH MODAL -->
+  <div id="chartModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="chartModalTitle">
+    <div class="modal-panel wide">
+      <div class="modal-head">
+        <h3 id="chartModalTitle">Live Graph</h3>
+        <button id="btnCloseChartModal" class="btn btn-sm" type="button">Close</button>
+      </div>
+      <div class="modal-body">
+        <div class="fullchart-wrap">
+          <canvas id="chartExpanded"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+  <script src="{{ url_for('static', filename='charts.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='script.js') }}" defer></script>
+</body>
+</html>
