@@ -20,7 +20,18 @@ After initial setup, this project runs **completely independently** on your MacB
 
 ---
 
-## One-Click Setup & Launch (macOS & VS Code)
+## Zero-Install Pure HTML / JS Version (Recommended — NO Python Needed!)
+
+The entire project now runs **100% in your web browser** using HTML, CSS, JavaScript, bundled **MediaPipe WebAssembly** (`static/vendor/mediapipe/`), and bundled **Chart.js** (`static/vendor/chart.umd.min.js`) — **zero Python, zero Terminal, zero installation**.
+
+- **Live Dashboard (One-Click):** `https://gopalbapakar619-blip.github.io/Night-Driver-Monitoring/dashboard.html`
+- **Project Presentation Page:** `https://gopalbapakar619-blip.github.io/Night-Driver-Monitoring/`
+- **Run locally in VS Code without Python:** Install the **Live Server** extension in VS Code, right-click `index.html` (or `dashboard.html`), and click **Open with Live Server**.
+  *(Note: browsers block webcam/WebAssembly on plain `file://` double-clicks, so always use the GitHub Pages link or VS Code Live Server.)*
+
+---
+
+## Optional Python / Flask Version (macOS & VS Code)
 
 ### Option 1: Terminal (Recommended — 2 Commands)
 ```bash
