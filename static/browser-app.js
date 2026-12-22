@@ -568,10 +568,21 @@ async function startMonitoring() {
   document.getElementById('btnStart').disabled = true;
   try {
     await ensureLandmarker();
-    videoStream = await navigator.mediaDevices.getUserMedia({
-      video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
-      audio: false,
-    });
+    try {
+      videoStream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
+        audio: false,
+      });
+    } catch (constraintErr) {
+      if (
+        constraintErr &&
+        (constraintErr.name === 'OverconstrainedError' || constraintErr.name === 'ConstraintNotSatisfiedError')
+      ) {
+        videoStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      } else {
+        throw constraintErr;
+      }
+    }
     videoEl.srcObject = videoStream;
     await videoEl.play();
 
@@ -592,16 +603,27 @@ async function startMonitoring() {
     toast('Live webcam monitoring started.');
     rafId = requestAnimationFrame(processLoop);
   } catch (err) {
-    cameraError = err?.message || 'Unable to start webcam or AI model.';
-    drawStandby(
-      'CAMERA / MODEL ERROR',
-      cameraError.slice(0, 82),
-      'Allow Camera access in browser & macOS System Settings → Privacy → Camera.',
-      true
-    );
+    const errName = err?.name || '';
+    const errMsg = err?.message || 'Unable to start webcam or AI model.';
+    let title = 'CAMERA / MODEL ERROR';
+    let hint = 'Allow Camera access in browser & macOS System Settings → Privacy → Camera.';
+
+    if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
+      title = 'CAMERA PERMISSION DENIED';
+      hint = 'Allow Camera for this browser in the address bar AND macOS System Settings → Privacy & Security → Camera.';
+    } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
+      title = 'NO WEBCAM FOUND';
+      hint = 'Connect a webcam or open this page on a laptop/MacBook with a built-in camera.';
+    } else if (errName === 'NotReadableError' || errName === 'TrackStartError') {
+      title = 'CAMERA IN USE';
+      hint = 'Close Zoom, FaceTime, Photo Booth, or other apps using the webcam, then click Start again.';
+    }
+
+    cameraError = errMsg;
+    drawStandby(title, errMsg.slice(0, 82), hint, true);
     document.getElementById('btnStart').disabled = false;
     document.getElementById('btnStop').disabled = true;
-    toast(`Error: ${cameraError}`, 'err');
+    toast(`Error: ${errMsg}`, 'err');
     renderUI(monitor.getSnapshot());
   }
 }
